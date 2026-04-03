@@ -1,0 +1,298 @@
+<script>
+    // ══════════════════════════════════════════════════════════════
+    // SCHEMA + PROMPT TEXT
+    // ══════════════════════════════════════════════════════════════
+    const SCHEMA_TEXT = `{
+  "title":        required string   — title of source text
+  "source":       optional string   — citation
+  "genre":        optional string   — "expository"|"scientific"|"argumentative"|"narrative"|"legal"|"lyric"
+  "propositions": required array of:
+    {
+      "id":           required integer  — sequential from 1
+      "text":         required string   — single declarative sentence
+      "position":     optional number   — 0–1 position in source text
+      "cluster":      optional string   — cluster label
+      "llmGenerated": optional bool     — true if inserted by LLM gap-filler
+    }
+  "relations": required array of:
+    {
+      "from":          required integer
+      "to":            required integer
+      "type":          required enum: "assoc"|"disc"|"dep"|"gap"
+      "justification": recommended string  — audit trail: cite source text or explain
+      "strength":      optional number     — 0–1
+      "llmGenerated":  optional bool       — true if suggested by LLM
+    }
+  "clusters": optional array of:
+    {
+      "label": required string
+      "ids":   required integer[]
+    }
+  "genre_targets": optional — override genre defaults
+    {
+      "tightness":       number  0–1
+      "cluster_density": number  0–1
+      "breaks_max":      integer
+    }
+}`;
+
+    // ══════════════════════════════════════════════════════════════
+    // EXAMPLE DATA
+    // ══════════════════════════════════════════════════════════════
+    const EXAMPLE = {
+        title: "Ohm's Law — Rules 1–12",
+        source: "Leith, G. (1967). What Is Programmed Learning? BBC Publications.",
+        genre: "expository",
+        propositions: [
+            { id: 1, text: "An electric charge is produced by friction.", position: 0.02 },
+            { id: 2, text: "The electron is the basic unit of charge.", position: 0.05 },
+            { id: 3, text: "The electron is an impractical unit of charge.", position: 0.08 },
+            { id: 4, text: "The coulomb is the practical unit of charge.", position: 0.11 },
+            { id: 5, text: "Current is a flow of charge.", position: 0.20 },
+            { id: 6, text: "Current is measured in coulombs per second.", position: 0.24 },
+            { id: 7, text: "One coulomb per second is called an ampere.", position: 0.27 },
+            { id: 8, text: "When current flows, work is done.", position: 0.35 },
+            { id: 9, text: "Energy is used when work is done.", position: 0.38 },
+            { id: 10, text: "Energy must be supplied for current to flow.", position: 0.42 },
+            { id: 11, text: "EMF measures the rate at which energy is supplied.", position: 0.46 },
+            { id: 12, text: "Energy is measured in joules.", position: 0.50 }
+        ],
+        relations: [
+            { from: 1, to: 2, type: "assoc", justification: "Both establish the concept of electric charge." },
+            { from: 1, to: 4, type: "assoc", justification: "Both concern defining charge." },
+            { from: 2, to: 3, type: "assoc", justification: "Both address the electron as a unit." },
+            { from: 2, to: 4, type: "disc", justification: "Electron vs coulomb: practical vs impractical unit." },
+            { from: 3, to: 4, type: "disc", justification: "Direct contrast: impractical vs practical unit." },
+            { from: 4, to: 5, type: "dep", justification: "Current as flow of charge requires prior definition of charge unit." },
+            { from: 5, to: 6, type: "dep", justification: "Measuring current in coulombs/sec requires understanding current." },
+            { from: 6, to: 7, type: "dep", justification: "Ampere is defined as one coulomb per second." },
+            { from: 7, to: 8, type: "assoc", justification: "Current flow is associated with work being done." },
+            { from: 8, to: 9, type: "dep", justification: "Energy use depends on understanding that work is done." },
+            { from: 9, to: 10, type: "dep", justification: "Energy must be supplied follows from energy being used." },
+            { from: 10, to: 11, type: "dep", justification: "EMF is defined in terms of energy supply rate." },
+            { from: 9, to: 12, type: "assoc", justification: "Both concern energy; joules measure the energy in rule 9." },
+            { from: 11, to: 12, type: "assoc", justification: "EMF rate is measured in units related to joules." },
+            { from: 5, to: 8, type: "assoc", justification: "Current flow and work done are associated phenomena." },
+            { from: 6, to: 9, type: "assoc", justification: "Rate of charge flow associated with rate of energy use." }
+        ],
+        clusters: [
+            { label: "Charge", ids: [1, 2, 3, 4] },
+            { label: "Current", ids: [5, 6, 7] },
+            { label: "Energy & EMF", ids: [8, 9, 10, 11, 12] }
+        ]
+    };
+
+
+    // ══════════════════════════════════════════════════════════════
+    // SCORING
+    // ══════════════════════════════════════════════════════════════
+    function score(data) {
+        const props = data.propositions;
+        const n = props.length;
+        const relMap = buildRelMap(data);
+        const i2i = idxMap(data);
+        const targets = GENRE_TARGETS[data.genre] || GENRE_TARGETS.expository;
+
+        // diagonal tightness
+        let distSum = 0, rc = 0;
+        for (const key of Object.keys(relMap)) {
+            const [a, b] = key.split('-').map(Number);
+            const ia = i2i[a], ib = i2i[b];
+            if (ia === undefined || ib === undefined) continue;
+            distSum += Math.abs(ia - ib); rc++;
+        }
+        const tightness = rc ? Math.max(0, 1 - distSum / rc / (n - 1)) : 0;
+
+        // within-cluster density
+        let wcTotal = 0, wcFilled = 0;
+        for (const cl of (data.clusters || [])) {
+            for (let a = 0; a < cl.ids.length; a++) for (let b = a + 1; b < cl.ids.length; b++) {
+                const ka = Math.min(cl.ids[a], cl.ids[b]), kb = Math.max(cl.ids[a], cl.ids[b]);
+                wcTotal++; if (relMap[`${ka}-${kb}`]) wcFilled++;
+            }
+        }
+        const clusterDensity = wcTotal ? wcFilled / wcTotal : 0;
+
+        // breaks
+        const breaks = [];
+        for (let i = 0; i < n - 1; i++) {
+            const ia = props[i].id, ib = props[i + 1].id;
+            const ka = Math.min(ia, ib), kb = Math.max(ia, ib);
+            if (!relMap[`${ka}-${kb}`]) breaks.push({ idx: i, fromId: ia, toId: ib, fromText: props[i].text, toText: props[i + 1].text });
+        }
+
+        // overall density
+        const possible = n * (n - 1) / 2;
+        const density = possible ? rc / possible : 0;
+
+        // justification coverage
+        const justCov = data.relations.length ? data.relations.filter(r => r.justification).length / data.relations.length : 0;
+
+        // genre fit
+        const hits = [
+            Math.min(1, tightness / (targets.tightness || 0.5)),
+            Math.min(1, clusterDensity / (targets.cluster_density || 0.5)),
+            breaks.length <= (targets.breaks_max || 2) ? 1 : Math.max(0, 1 - (breaks.length - targets.breaks_max) / 5)
+        ];
+        const genreFit = hits.reduce((a, b) => a + b, 0) / hits.length;
+
+        return { tightness, clusterDensity, density, breaks, justCov, genreFit, relMap, targets, rc };
+    }
+
+    // Single optimiser step — random swap + accept if improves bandwidth
+    function optimiserStep(data) {
+        const relMap = buildRelMap(data);
+        const props = [...data.propositions];
+        const n = props.length;
+        let best = bandwidth(props, relMap);
+
+        // Try n*2 random swaps, keep improvements
+        for (let k = 0; k < n * 2; k++) {
+            const i = Math.floor(Math.random() * n), j = Math.floor(Math.random() * n);
+            if (i === j) continue;
+            [props[i], props[j]] = [props[j], props[i]];
+            const bw = bandwidth(props, relMap);
+            if (bw < best) { best = bw; }
+            else { [props[i], props[j]] = [props[j], props[i]]; }
+        }
+        return { ...data, propositions: props };
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // NSGA-II STYLE OPTIMISER (bandwidth minimisation)
+    // Objectives: 1) min bandwidth  2) max cluster density  3) min breaks
+    // ══════════════════════════════════════════════════════════════
+    function bandwidth(props, relMap) {
+        const i2i = {}; props.forEach((p, i) => i2i[p.id] = i);
+        let s = 0;
+        for (const k of Object.keys(relMap)) {
+            const [a, b] = k.split('-').map(Number);
+            const ia = i2i[a], ib = i2i[b];
+            if (ia !== undefined && ib !== undefined) s += Math.abs(ia - ib);
+        }
+        return s;
+    }
+
+    function clusterDensityFor(props, relMap, clusters) {
+        const i2i = {}; props.forEach((p, i) => i2i[p.id] = i);
+        let t = 0, f = 0;
+        for (const cl of (clusters || [])) {
+            for (let a = 0; a < cl.ids.length; a++) for (let b = a + 1; b < cl.ids.length; b++) {
+                const ka = Math.min(cl.ids[a], cl.ids[b]), kb = Math.max(cl.ids[a], cl.ids[b]);
+                t++; if (relMap[`${ka}-${kb}`]) f++;
+            }
+        }
+        return t ? f / t : 0;
+    }
+
+    function breaksFor(props, relMap) {
+        let br = 0;
+        for (let i = 0; i < props.length - 1; i++) {
+            const ka = Math.min(props[i].id, props[i + 1].id), kb = Math.max(props[i].id, props[i + 1].id);
+            if (!relMap[`${ka}-${kb}`]) br++;
+        }
+        return br;
+    }
+
+    function objectives(props, relMap, clusters) {
+        return {
+            bw: bandwidth(props, relMap),
+            cd: clusterDensityFor(props, relMap, clusters),
+            br: breaksFor(props, relMap)
+        };
+    }
+
+    function dominates(a, b) {
+        // a dominates b if better or equal on all, strictly better on at least one
+        // min bw, max cd, min br
+        return a.bw <= b.bw && a.cd >= b.cd && a.br <= b.br &&
+            (a.bw < b.bw || a.cd > b.cd || a.br < b.br);
+    }
+
+    // Single optimiser step — random swap + accept if improves bandwidth
+    function optimiserStep(data) {
+        const relMap = buildRelMap(data);
+        const props = [...data.propositions];
+        const n = props.length;
+        let best = bandwidth(props, relMap);
+
+        // Try n*2 random swaps, keep improvements
+        for (let k = 0; k < n * 2; k++) {
+            const i = Math.floor(Math.random() * n), j = Math.floor(Math.random() * n);
+            if (i === j) continue;
+            [props[i], props[j]] = [props[j], props[i]];
+            const bw = bandwidth(props, relMap);
+            if (bw < best) { best = bw; }
+            else { [props[i], props[j]] = [props[j], props[i]]; }
+        }
+        return { ...data, propositions: props };
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // LLM ROLE 2 — gap-filling
+    // ══════════════════════════════════════════════════════════════
+    async function llmBridgeGaps(data, breaks) {
+        const sourceText = document.getElementById('source-text').value.trim() || '[no source text provided]';
+
+        const system = `You are a Logic Engineer. Analyze conceptual breaks. If a bridge is missing from the text, synthesize the required logical premise (Enthymeme).`;
+
+        const user = `SOURCE: ${sourceText.slice(0, 4000)}
+    SEQUENCE: ${data.propositions.map(p => `${p.id}. ${p.text}`).join('\n')}
+    FIX BREAKS: ${breaks.map(b => `${b.fromId} -> ${b.toId}`).join(', ')}`;
+
+        // The schema must be a valid JSON Schema object
+        const schema = {
+            type: "object",
+            properties: {
+                bridges: {
+                    type: "array",
+                    items: {
+                        type: "object",
+                        properties: {
+                            breakFrom: { type: "integer" },
+                            breakTo: { type: "integer" },
+                            text: { type: "string", description: "The bridging proposition." },
+                            foundInText: { type: "boolean", description: "True if extracted, false if synthesized." },
+                            justification: { type: "string", description: "Logic or source quote." },
+                            insertAfterIdx: { type: "integer" },
+                            position: { type: "number" }
+                        },
+                        required: ["breakFrom", "breakTo", "text", "foundInText", "justification", "insertAfterIdx", "position"]
+                    }
+                }
+            },
+            required: ["bridges"]
+        };
+
+        const raw = await llm.complete(system, user, null, schema);
+        const result = JSON.parse(raw);
+        return result.bridges; // Extract the array from the wrapper object
+    }
+    // ══════════════════════════════════════════════════════════════
+    // LLM ROLE 3 — prose regeneration
+    // ══════════════════════════════════════════════════════════════
+    async function llmRegenerateProse(data, sourceText) {
+        const clusters = data.clusters || [{ label: "Full Text", ids: data.propositions.map(p => p.id) }];
+        const el = document.getElementById('dc-proposed-text');
+        el.innerHTML = '';
+
+        for (const cluster of clusters) {
+            const clusterProps = data.propositions.filter(p => cluster.ids.includes(p.id));
+            const system = `You are an expert editor. Rewrite the section titled "${cluster.label}". 
+                        Maintain the 19-minute-read depth and nuance. Do not summarize.`;
+
+            const user = `Context: ${sourceText.slice(0, 1000)}... 
+                      Target Propositions for this section:
+                      ${clusterProps.map(p => `${p.id}: ${p.text}`).join('\n')}`;
+
+            // Stream this specific chunk into the UI
+            await llm.complete(system, user, (chunk) => {
+                el.textContent += chunk;
+                el.scrollTop = el.scrollHeight;
+            });
+
+            el.textContent += "\n\n"; // Add spacing between sections
+        }
+    }
+
+</script>

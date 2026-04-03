@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matrix Studio | Fluent Edition</title>
+    <!-- Fluent UI Web Components -->
+    <script type="module" src="https://unpkg.com/@fluentui/web-components"></script>
+    <style>
+        :root {
+            --word-blue: #2b579a;
+            --office-bg: #f3f2f1;
+        }
+
+        body {
+            margin: 0;
+            background: var(--office-bg);
+            font-family: "Segoe UI", sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: var(--word-blue);
+            color: white;
+            padding: 0 20px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        main {
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        fluent-tabs {
+            --timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <strong>Matrix Studio</strong>
+        </div>
+        <fluent-tabs id="nav-tabs" activeid="tab-editor">
+            <fluent-tab id="tab-editor">Document</fluent-tab>
+            <fluent-tab id="tab-matrix">Matrix</fluent-tab>
+        </fluent-tabs>
+        <fluent-button appearance="accent">Sync to Word</fluent-button>
+    </header>
+
+    <main id="router-outlet">
+        <!-- Views will be injected here -->
+    </main>
+
+    <!-- Note the path: src/main.js -->
+    <script type="module" src="src/main.js"></script>
+</body>
+
+</html>

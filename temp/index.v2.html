@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conceptual Matrix Mapper v2</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Instrument+Serif:ital@0;1&display=swap');
+
+        :root {
+            --bg: #0b0b0c;
+            --surface: #131315;
+            --surface2: #1a1a1d;
+            --surface3: #222226;
+            --border: #272729;
+            --border2: #333337;
+            --text: #e2e2dc;
+            --text-dim: #888880;
+            --text-muted: #3a3a36;
+
+            --assoc: #4a9eff;
+            --disc: #ff6b35;
+            --dep: #7dde8a;
+            --gap: #c084fc;
+            --break: #ff3366;
+            --empty: #1a1a1d;
+
+            --cell: 26px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'DM Mono', monospace;
+            font-size: 12px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ── HEADER ── */
+        header {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-shrink: 0;
+        }
+
+        header h1 {
+            font-family: 'Instrument Serif', serif;
+            font-style: italic;
+            font-size: 18px;
+            font-weight: 400;
+            letter-spacing: -0.02em;
+        }
+
+        header .version {
+            font-size: 10px;
+            color: var(--text-muted);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .tab-bar {
+            margin-left: auto;
+            display: flex;
+            gap: 2px;
+        }
+
+        .tab {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            padding: 5px 14px;
+            cursor: pointer;
+            transition: all 0.12s;
+        }
+
+        .tab.active {
+            background: var(--surface2);
+            border-color: var(--border2);
+            color: var(--text);
+        }
+
+        .tab:hover:not(.active) {
+            border-color: var(--border2);
+            color: var(--text-dim);
+        }
+
+        /* ── MAIN LAYOUT ── */
+        .main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ── LEFT SIDEBAR ── */
+        .sidebar {
+            width: 300px;
+            min-width: 300px;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            background: var(--surface);
+            overflow: hidden;
+        }
+
+        .sidebar-section {
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .sidebar-label {
+            padding: 9px 14px;
+            font-size: 9.5px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sidebar-label button {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            font-family: 'DM Mono', monospace;
+            font-size: 9px;
+            padding: 2px 8px;
+            cursor: pointer;
+            transition: all 0.12s;
+            letter-spacing: 0.05em;
+        }
+
+        .sidebar-label button:hover {
+            border-color: var(--assoc);
+            color: var(--assoc);
+        }
+
+        textarea {
+            background: var(--surface);
+            border: none;
+            color: var(--text);
+            font-family: 'DM Mono', monospace;
+            font-size: 10.5px;
+            line-height: 1.6;
+            padding: 12px 14px;
+            resize: none;
+            outline: none;
+            width: 100%;
+            flex: 1;
+        }
+
+        textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 6px;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .btn {
+            flex: 1;
+            background: none;
+            border: 1px solid var(--border2);
+            color: var(--text-dim);
+            font-family: 'DM Mono', monospace;
+            font-size: 9.5px;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            padding: 7px 4px;
+            cursor: pointer;
+            transition: all 0.12s;
+        }
+
+        .btn:hover {
+            background: var(--surface2);
+            color: var(--text);
+        }
+
+        .btn.primary {
+            border-color: var(--assoc);
+            color: var(--assoc);
+        }
+
+        .btn.primary:hover {
+            background: rgba(74, 158, 255, 0.1);
+        }
+
+        .btn.secondary {
+            border-color: var(--dep);
+            color: var(--dep);
+        }
+
+        .btn.secondary:hover {
+            background: rgba(125, 222, 138, 0.1);
+        }
+
+        .error-msg {
+            padding: 6px 14px;
+            font-size: 10px;
+            color: var(--disc);
+            min-height: 22px;
+        }
+
+        /* scores panel */
+        .scores-panel {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 14px;
+        }
+
+        .score-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .score-label {
+            font-size: 10px;
+            color: var(--text-dim);
+        }
+
+        .score-bar-wrap {
+            width: 100px;
+            height: 6px;
+            background: var(--surface3);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .score-bar {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.4s ease;
+        }
+
+        .score-val {
+            font-size: 10px;
+            color: var(--text);
+            min-width: 30px;
+            text-align: right;
+        }
+
+        .section-head {
+            font-size: 9px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin: 14px 0 8px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .gap-item {
+            padding: 6px 8px;
+            margin-bottom: 5px;
+            background: var(--surface2);
+            border-left: 2px solid var(--break);
+            font-size: 10.5px;
+            line-height: 1.5;
+            color: var(--text-dim);
+        }
+
+        .gap-item .gap-ids {
+            font-size: 9px;
+            color: var(--break);
+            margin-bottom: 2px;
+        }
+
+        .suggestion-item {
+            padding: 6px 8px;
+            margin-bottom: 5px;
+            background: var(--surface2);
+            border-left: 2px solid var(--gap);
+            font-size: 10.5px;
+            line-height: 1.5;
+            color: var(--text-dim);
+        }
+
+        /* ── CONTENT AREA ── */
+        .content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* view panels */
+        .view {
+            display: none;
+            flex: 1;
+            overflow: auto;
+            padding: 20px;
+        }
+
+        .view.active {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* matrix container */
+        .matrices-row {
+            display: flex;
+            gap: 28px;
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+
+        .matrix-block {
+            flex-shrink: 0;
+        }
+
+        .matrix-title {
+            font-family: 'Instrument Serif', serif;
+            font-style: italic;
+            font-size: 13px;
+            color: var(--text-dim);
+            margin-bottom: 10px;
+            letter-spacing: -0.01em;
+        }
+
+        .matrix-subtitle {
+            font-size: 9px;
+            color: var(--text-muted);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        /* legend */
+        .legend {
+            display: flex;
+            gap: 18px;
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            color: var(--text-dim);
+        }
+
+        .legend-swatch {
+            width: 10px;
+            height: 10px;
+            border-radius: 1px;
+            flex-shrink: 0;
+        }
+
+        /* stats bar */
+        .stats-bar {
+            padding: 8px 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 20px;
+            font-size: 10px;
+            color: var(--text-dim);
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+
+        .stat {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+
+        .stat-val {
+            color: var(--text);
+        }
+
+        /* prop list */
+        .prop-list {
+            min-width: 200px;
+            max-width: 340px;
+        }
+
+        .prop-list-title {
+            font-size: 9.5px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .prop-item {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 5px;
+            padding: 5px 7px;
+            border-radius: 2px;
+            transition: background 0.1s;
+            border-left: 2px solid transparent;
+        }
+
+        .prop-item:hover {
+            background: var(--surface2);
+        }
+
+        .prop-item.hl {
+            background: var(--surface2);
+            border-left-color: var(--assoc);
+        }
+
+        .prop-num {
+            font-size: 9.5px;
+            color: var(--text-muted);
+            min-width: 18px;
+            flex-shrink: 0;
+            padding-top: 1px;
+        }
+
+        .prop-text {
+            font-size: 11px;
+            line-height: 1.45;
+            color: var(--text-dim);
+        }
+
+        .prop-justification {
+            font-size: 9.5px;
+            color: var(--text-muted);
+            font-style: italic;
+            margin-top: 2px;
+            line-height: 1.4;
+        }
+
+        /* schema view */
+        .schema-view {
+            padding: 20px;
+            overflow: auto;
+            flex: 1;
+        }
+
+        .schema-view pre {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            padding: 18px;
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            line-height: 1.7;
+            color: var(--text-dim);
+            white-space: pre-wrap;
+            max-width: 800px;
+        }
+
+        .schema-view h2 {
+            font-family: 'Instrument Serif', serif;
+            font-style: italic;
+            font-weight: 400;
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+
+        .schema-view p {
+            font-size: 11.5px;
+            color: var(--text-dim);
+            margin-bottom: 16px;
+            line-height: 1.7;
+            max-width: 680px;
+        }
+
+        .schema-view .field {
+            color: var(--assoc);
+        }
+
+        .schema-view .type {
+            color: var(--dep);
+        }
+
+        .schema-view .note {
+            color: var(--text-muted);
+        }
+
+        .schema-view .req {
+            color: var(--disc);
+        }
+
+        /* prompt view */
+        .prompt-view {
+            padding: 20px;
+            overflow: auto;
+            flex: 1;
+        }
+
+        .prompt-view pre {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            padding: 18px;
+            font-size: 11px;
+            line-height: 1.75;
+            color: var(--text-dim);
+            white-space: pre-wrap;
+            max-width: 800px;
+        }
+
+        .prompt-view h2 {
+            font-family: 'Instrument Serif', serif;
+            font-style: italic;
+            font-weight: 400;
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+
+        .prompt-view p {
+            font-size: 11.5px;
+            color: var(--text-dim);
+            margin-bottom: 16px;
+            line-height: 1.7;
+            max-width: 680px;
+        }
+
+        /* tooltip */
+        .tooltip {
+            position: fixed;
+            background: var(--surface2);
+            border: 1px solid var(--border2);
+            padding: 10px 13px;
+            font-size: 10.5px;
+            line-height: 1.6;
+            max-width: 300px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            color: var(--text);
+        }
+
+        .tooltip strong {
+            display: block;
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.09em;
+            margin-bottom: 4px;
+        }
+
+        .tooltip.assoc strong {
+            color: var(--assoc);
+        }
+
+        .tooltip.disc strong {
+            color: var(--disc);
+        }
+
+        .tooltip.dep strong {
+            color: var(--dep);
+        }
+
+        .tooltip.gap strong {
+            color: var(--gap);
+        }
+
+        .tooltip.break strong {
+            color: var(--break);
+        }
+
+        .tooltip .just {
+            margin-top: 6px;
+            font-size: 9.5px;
+            color: var(--text-muted);
+            font-style: italic;
+            border-top: 1px solid var(--border);
+            padding-top: 5px;
+        }
+
+        /* empty */
+        .empty-state {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 8px;
+            color: var(--text-muted);
+        }
+
+        .empty-state p {
+            font-family: 'Instrument Serif', serif;
+            font-style: italic;
+            font-size: 17px;
+            color: var(--text-dim);
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Conceptual Matrix Mapper</h1>
+        <span class="version">v2</span>
+        <div class="tab-bar">
+            <button class="tab active" onclick="switchTab('matrix')">Matrix</button>
+            <button class="tab" onclick="switchTab('schema')">Schema</button>
+            <button class="tab" onclick="switchTab('prompt')">LLM Prompt</button>
+        </div>
+    </header>
+
+    <div class="main">
+
+        <!-- SIDEBAR -->
+        <div class="sidebar">
+            <div class="sidebar-section">
+                <div class="sidebar-label">
+                    JSON Input
+                    <button onclick="loadExample()">Example</button>
+                </div>
+                <textarea id="json-input" style="height:200px"
+                    placeholder='Paste JSON here or click Example...'></textarea>
+            </div>
+
+            <div class="btn-row">
+                <button class="btn primary" onclick="parseAndRender()">Render →</button>
+                <button class="btn secondary" onclick="optimiseOrder()">Reorder ↕</button>
+                <button class="btn" onclick="copyPrompt()">Copy Prompt</button>
+            </div>
+
+            <div class="error-msg" id="error-msg"></div>
+
+            <div class="scores-panel" id="scores-panel">
+                <div style="color:var(--text-muted);font-size:10.5px;font-style:italic;padding-top:4px;">
+                    Load a matrix to see analysis.
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTENT -->
+        <div class="content">
+
+            <!-- LEGEND -->
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-swatch" style="background:var(--assoc)"></div>Association
+                </div>
+                <div class="legend-item">
+                    <div class="legend-swatch" style="background:var(--disc)"></div>Discrimination
+                </div>
+                <div class="legend-item">
+                    <div class="legend-swatch" style="background:var(--dep)"></div>Dependency
+                </div>
+                <div class="legend-item">
+                    <div class="legend-swatch" style="background:var(--gap)"></div>Deliberate gap
+                </div>
+                <div class="legend-item">
+                    <div class="legend-swatch" style="background:var(--break);opacity:0.7"></div>Break (unfilled)
+                </div>
+                <div class="legend-item">
+                    <div class="legend-swatch" style="background:var(--empty);border:1px solid var(--border)"></div>No
+                    relation
+                </div>
+            </div>
+
+            <!-- MATRIX VIEW -->
+            <div class="view active" id="view-matrix">
+                <div class="empty-state" id="empty-state">
+                    <p>No matrix loaded</p>
+                    <span>Paste JSON and click Render, or load the Example</span>
+                </div>
+                <div id="matrices-container" style="display:none">
+                    <div class="matrices-row" id="matrices-row"></div>
+                </div>
+            </div>
+
+            <!-- SCHEMA VIEW -->
+            <div class="view" id="view-schema">
+                <div class="schema-view">
+                    <h2>JSON Schema</h2>
+                    <p>This schema defines the contract for all matrix data. Every field marked <span
+                            style="color:var(--disc)">required</span> must be present. The <code>justification</code>
+                        field on relations is strongly recommended — it is the audit trail that lets you verify the LLM
+                        has not hallucinated a connection.</p>
+                    <pre id="schema-display"></pre>
+                </div>
+            </div>
+
+            <!-- PROMPT VIEW -->
+            <div class="view" id="view-prompt">
+                <div class="prompt-view">
+                    <h2>LLM Extraction Prompt</h2>
+                    <p>Use this three-pass prompt chain to extract a matrix from any text. The chain forces the model to
+                        justify each relation before emitting JSON, creating an inspectable audit trail. Paste the
+                        source text where indicated.</p>
+                    <pre id="prompt-display"></pre>
+                </div>
+            </div>
+
+            <div class="stats-bar" id="stats-bar" style="display:none"></div>
+        </div>
+
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        // ══════════════════════════════════════════════════════════════════
+        // SCHEMA DEFINITION
+        // ══════════════════════════════════════════════════════════════════
+        const SCHEMA_TEXT = `{
+  "title":        <span class="req">required</span> <span class="type">string</span>   — title of the source text
+  "source":       <span class="note">optional</span> <span class="type">string</span>   — citation / bibliographic reference
+  "genre":        <span class="note">optional</span> <span class="type">string</span>   — "expository" | "narrative" | "argumentative"
+                                      | "scientific" | "legal" | "lyric" | ...
+  "target_genre": <span class="note">optional</span> <span class="type">string</span>   — genre archetype to compare against
+
+  "propositions": <span class="req">required</span> <span class="type">array</span> of:
+    {
+      "id":        <span class="req">required</span> <span class="type">integer</span>  — sequential, starting at 1
+      "text":      <span class="req">required</span> <span class="type">string</span>   — the proposition / claim / node
+      "position":  <span class="note">optional</span> <span class="type">number</span>   — 0–1 normalised position in source text
+      "cluster":   <span class="note">optional</span> <span class="type">string</span>   — cluster label this proposition belongs to
+    }
+
+  "relations": <span class="req">required</span> <span class="type">array</span> of:
+    {
+      "from":          <span class="req">required</span> <span class="type">integer</span>  — proposition id
+      "to":            <span class="req">required</span> <span class="type">integer</span>  — proposition id (from != to)
+      "type":          <span class="req">required</span> <span class="type">enum</span>
+                         "assoc"  — association: similarity, both define the same concept
+                         "disc"   — discrimination: distinguishing between related ideas
+                         "dep"    — dependency: B requires A to be understood
+                         "gap"    — deliberate gap: withheld for rhetorical/narrative effect
+      "justification": <span class="note">recommended</span> <span class="type">string</span>
+                         — one sentence from source text that supports this relation
+                           OR explanation of why the gap is intentional
+      "strength":      <span class="note">optional</span> <span class="type">number</span>   — 0–1, how strong is the connection
+    }
+
+  "clusters": <span class="note">optional</span> <span class="type">array</span> of:
+    {
+      "label": <span class="req">required</span> <span class="type">string</span>
+      "ids":   <span class="req">required</span> <span class="type">integer[]</span>  — proposition ids in this cluster
+    }
+
+  "genre_targets": <span class="note">optional</span> — override defaults for scoring
+    {
+      "diagonal_tightness": <span class="type">number</span>   — target 0–1 (1 = all on diagonal)
+      "within_cluster_density": <span class="type">number</span>   — target 0–1
+      "break_count_max": <span class="type">integer</span>
+    }
+}`;
+
+        // ══════════════════════════════════════════════════════════════════
+        // LLM PROMPT
+        // ══════════════════════════════════════════════════════════════════
+        const PROMPT_TEXT = `You are an expert in knowledge structure analysis. You will extract a
+conceptual matrix from the provided text using a THREE-PASS method.
+Do not skip passes. Each pass must be completed before the next.
+
+━━━ SOURCE TEXT ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[PASTE SOURCE TEXT HERE]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━ PASS 1: PROPOSITIONS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+List every distinct claim, rule, or concept that the text establishes.
+State each as a single declarative sentence. Number sequentially from 1.
+Aim for 6–20 propositions for a typical article/essay.
+Do NOT infer beyond the text. Every proposition must be traceable
+to a specific passage.
+
+Format each as:
+  N. [proposition text] | source: "[brief quote or location]"
+
+━━━ PASS 2: RELATIONS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+For EVERY pair (i, j) where i < j, decide:
+  - Is there a relation? If NO, write: i–j: none
+  - If YES, classify:
+      assoc  = both propositions define or develop the same concept
+      disc   = the text contrasts or distinguishes these propositions
+      dep    = proposition j cannot be understood without i
+      gap    = the text DELIBERATELY withholds or defers connection
+
+For each relation found, write ONE sentence justifying it from
+the source text. Mark it with [JUSTIFICATION: ...]
+
+Do not assert a relation because it seems logical. Only record
+relations the TEXT establishes or implies.
+
+Format:
+  i–j: [type] | [JUSTIFICATION: ...]
+
+━━━ PASS 3: SELF-CHECK ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Review your Pass 2 output. For each relation:
+  □ Can I point to specific text supporting this?
+  □ Is the type classification correct?
+  □ Have I confused logical implication with textual sequence?
+Correct any errors. Note corrections.
+
+━━━ OUTPUT ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+After all three passes, emit ONLY valid JSON matching this schema.
+No preamble, no markdown fences, no commentary outside the JSON.
+
+{
+  "title": "...",
+  "source": "...",
+  "genre": "...",
+  "propositions": [
+    { "id": 1, "text": "...", "position": 0.0 },
+    ...
+  ],
+  "relations": [
+    { "from": 1, "to": 2, "type": "assoc",
+      "justification": "..." },
+    ...
+  ],
+  "clusters": [
+    { "label": "...", "ids": [1, 2, 3] }
+  ]
+}`;
+
+        // ══════════════════════════════════════════════════════════════════
+        // EXAMPLE DATA  (Leith 1967 / Thomas & Davies method, ch.6)
+        // ══════════════════════════════════════════════════════════════════
+        const EXAMPLE = {
+            "title": "Ohm's Law — Rules 1–12",
+            "source": "Leith, G. (1967). What Is Programmed Learning? BBC Publications.",
+            "genre": "expository",
+            "propositions": [
+                { "id": 1, "text": "An electric charge is produced by friction.", "position": 0.02 },
+                { "id": 2, "text": "The electron is the basic unit of charge.", "position": 0.05 },
+                { "id": 3, "text": "The electron is an impractical unit of charge.", "position": 0.08 },
+                { "id": 4, "text": "The coulomb is the practical unit of charge.", "position": 0.11 },
+                { "id": 5, "text": "Current is a flow of charge.", "position": 0.20 },
+                { "id": 6, "text": "Current is measured in coulombs per second.", "position": 0.24 },
+                { "id": 7, "text": "One coulomb per second is called an ampere.", "position": 0.27 },
+                { "id": 8, "text": "When current flows, work is done.", "position": 0.35 },
+                { "id": 9, "text": "Energy is used when work is done.", "position": 0.38 },
+                { "id": 10, "text": "Energy must be supplied for current to flow.", "position": 0.42 },
+                { "id": 11, "text": "EMF measures the rate at which energy is supplied.", "position": 0.46 },
+                { "id": 12, "text": "Energy is measured in joules.", "position": 0.50 }
+            ],
+            "relations": [
+                { "from": 1, "to": 2, "type": "assoc", "justification": "Both establish the concept of electric charge." },
+                { "from": 1, "to": 4, "type": "assoc", "justification": "Both are concerned with defining charge." },
+                { "from": 2, "to": 3, "type": "assoc", "justification": "Both address the electron as a unit." },
+                { "from": 2, "to": 4, "type": "disc", "justification": "Electron vs coulomb: text contrasts practical and impractical units." },
+                { "from": 3, "to": 4, "type": "disc", "justification": "Direct contrast: impractical (electron) vs practical (coulomb)." },
+                { "from": 4, "to": 5, "type": "dep", "justification": "Current as flow of charge requires prior definition of charge unit." },
+                { "from": 5, "to": 6, "type": "dep", "justification": "Measuring current in coulombs/sec requires prior understanding of current." },
+                { "from": 6, "to": 7, "type": "dep", "justification": "Ampere is defined as one coulomb per second." },
+                { "from": 7, "to": 8, "type": "assoc", "justification": "Current flow (amperes) is associated with work being done." },
+                { "from": 8, "to": 9, "type": "dep", "justification": "Energy use depends on understanding that work is done." },
+                { "from": 9, "to": 10, "type": "dep", "justification": "Energy must be supplied follows from energy being used." },
+                { "from": 10, "to": 11, "type": "dep", "justification": "EMF is defined in terms of energy supply rate." },
+                { "from": 9, "to": 12, "type": "assoc", "justification": "Both concern energy; joules measure the energy discussed in rule 9." },
+                { "from": 11, "to": 12, "type": "assoc", "justification": "EMF rate is measured in units related to joules." },
+                { "from": 5, "to": 8, "type": "assoc", "justification": "Current flow and work done are associated phenomena." },
+                { "from": 6, "to": 9, "type": "assoc", "justification": "Rate of charge flow associated with rate of energy use." }
+            ],
+            "clusters": [
+                { "label": "Charge", "ids": [1, 2, 3, 4] },
+                { "label": "Current", "ids": [5, 6, 7] },
+                { "label": "Energy & EMF", "ids": [8, 9, 10, 11, 12] }
+            ]
+        };
+
+        // ══════════════════════════════════════════════════════════════════
+        // GENRE ARCHETYPE TARGETS
+        // ══════════════════════════════════════════════════════════════════
+        const GENRE_TARGETS = {
+            expository: { diagonal_tightness: 0.75, within_cluster_density: 0.80, break_count_max: 1, density: 0.40 },
+            scientific: { diagonal_tightness: 0.85, within_cluster_density: 0.85, break_count_max: 0, density: 0.35 },
+            argumentative: { diagonal_tightness: 0.65, within_cluster_density: 0.70, break_count_max: 2, density: 0.45 },
+            narrative: { diagonal_tightness: 0.40, within_cluster_density: 0.50, break_count_max: 5, density: 0.25 },
+            legal: { diagonal_tightness: 0.80, within_cluster_density: 0.80, break_count_max: 1, density: 0.50 },
+            lyric: { diagonal_tightness: 0.30, within_cluster_density: 0.40, break_count_max: 8, density: 0.20 }
+        };
+
+        // ══════════════════════════════════════════════════════════════════
+        // STATE
+        // ══════════════════════════════════════════════════════════════════
+        let currentData = null;
+
+        // ══════════════════════════════════════════════════════════════════
+        // TABS
+        // ══════════════════════════════════════════════════════════════════
+        function switchTab(name) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('view-' + name).classList.add('active');
+
+            if (name === 'schema') renderSchema();
+            if (name === 'prompt') renderPrompt();
+        }
+
+        function renderSchema() {
+            document.getElementById('schema-display').innerHTML = SCHEMA_TEXT;
+        }
+
+        function renderPrompt() {
+            document.getElementById('prompt-display').textContent = PROMPT_TEXT;
+        }
+
+        function copyPrompt() {
+            navigator.clipboard.writeText(PROMPT_TEXT).then(() => {
+                const btn = event.target;
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy Prompt', 1500);
+            });
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        // LOAD / PARSE
+        // ══════════════════════════════════════════════════════════════════
+        function loadExample() {
+            document.getElementById('json-input').value = JSON.stringify(EXAMPLE, null, 2);
+            parseAndRender();
+        }
+
+        function parseAndRender() {
+            const raw = document.getElementById('json-input').value.trim();
+            const errEl = document.getElementById('error-msg');
+            errEl.textContent = '';
+
+            let data;
+            try { data = JSON.parse(raw); }
+            catch (e) { errEl.textContent = '✗ ' + e.message; return; }
+
+            if (!data.propositions?.length) { errEl.textContent = '✗ Missing propositions array.'; return; }
+            if (!data.relations) { errEl.textContent = '✗ Missing relations array.'; return; }
+
+            currentData = data;
+            renderAll(data);
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        // SCORES & ANALYSIS
+        // ══════════════════════════════════════════════════════════════════
+        function buildRelMap(data) {
+            const m = {};
+            for (const r of data.relations) {
+                const a = Math.min(r.from, r.to), b = Math.max(r.from, r.to);
+                m[`${a}-${b}`] = r;
+            }
+            return m;
+        }
+
+        function idToIdx(data) {
+            const m = {};
+            data.propositions.forEach((p, i) => m[p.id] = i);
+            return m;
+        }
+
+        function computeScores(data, relMap) {
+            const props = data.propositions;
+            const n = props.length;
+            const i2i = idToIdx(data);
+            const targets = GENRE_TARGETS[data.genre] || GENRE_TARGETS.expository;
+
+            // 1. Diagonal tightness: for each relation, how close to diagonal?
+            //    max distance = n-1, ideal = 0 (adjacent)
+            let distSum = 0, relCount = 0;
+            for (const key of Object.keys(relMap)) {
+                const [a, b] = key.split('-').map(Number);
+                const ia = i2i[a], ib = i2i[b];
+                if (ia === undefined || ib === undefined) continue;
+                distSum += Math.abs(ia - ib);
+                relCount++;
+            }
+            const avgDist = relCount ? distSum / relCount : 0;
+            const diagTightness = relCount ? Math.max(0, 1 - avgDist / (n - 1)) : 0;
+
+            // 2. Within-cluster density
+            let wcDensity = 0;
+            if (data.clusters?.length) {
+                let total = 0, filled = 0;
+                for (const cl of data.clusters) {
+                    const ids = cl.ids;
+                    for (let a = 0; a < ids.length; a++) {
+                        for (let b = a + 1; b < ids.length; b++) {
+                            const ka = Math.min(ids[a], ids[b]), kb = Math.max(ids[a], ids[b]);
+                            total++;
+                            if (relMap[`${ka}-${kb}`]) filled++;
+                        }
+                    }
+                }
+                wcDensity = total ? filled / total : 0;
+            }
+
+            // 3. Break detection — consecutive proposition pairs with no diagonal relation
+            const breaks = [];
+            for (let i = 0; i < n - 1; i++) {
+                const idA = props[i].id, idB = props[i + 1].id;
+                const ka = Math.min(idA, idB), kb = Math.max(idA, idB);
+                if (!relMap[`${ka}-${kb}`]) {
+                    breaks.push({
+                        idx: i, fromId: idA, toId: idB,
+                        fromText: props[i].text, toText: props[i + 1].text
+                    });
+                }
+            }
+
+            // 4. Overall density
+            const possible = n * (n - 1) / 2;
+            const density = possible ? relCount / possible : 0;
+
+            // 5. Justification coverage
+            const withJust = data.relations.filter(r => r.justification).length;
+            const justCoverage = data.relations.length ? withJust / data.relations.length : 0;
+
+            // 6. Genre-fit score (average of metric hits)
+            const metricHits = [
+                Math.min(1, diagTightness / targets.diagonal_tightness),
+                Math.min(1, wcDensity / (targets.within_cluster_density || 0.5)),
+                breaks.length <= targets.break_count_max ? 1 : Math.max(0, 1 - (breaks.length - targets.break_count_max) / 5)
+            ];
+            const genreFit = metricHits.reduce((a, b) => a + b, 0) / metricHits.length;
+
+            return { diagTightness, wcDensity, density, breaks, justCoverage, genreFit, relCount, targets };
+        }
+
+        function renderScores(scores, data) {
+            const panel = document.getElementById('scores-panel');
+            const genre = data.genre || 'expository';
+            const t = scores.targets;
+
+            const bar = (val, color, target) => {
+                const pct = Math.round(val * 100);
+                const targetPct = Math.round((target || 0) * 100);
+                return `<div class="score-row">
+      <div class="score-label">${color === 'var(--assoc)' ? 'Diag. tightness' :
+                        color === 'var(--dep)' ? 'Cluster density' :
+                            color === 'var(--gap)' ? 'Justification' : 'Genre fit'}</div>
+      <div class="score-bar-wrap" title="Target: ${targetPct}%">
+        <div class="score-bar" style="width:${pct}%;background:${color}"></div>
+      </div>
+      <div class="score-val">${pct}%</div>
+    </div>`;
+            };
+
+            let html = `
+    <div class="section-head">Scores — ${genre}</div>
+    ${bar(scores.diagTightness, 'var(--assoc)', t.diagonal_tightness)}
+    ${bar(scores.wcDensity, 'var(--dep)', t.within_cluster_density)}
+    ${bar(scores.justCoverage, 'var(--gap)', 1)}
+    ${bar(scores.genreFit, 'var(--text)', 1)}
+  `;
+
+            if (scores.breaks.length) {
+                html += `<div class="section-head">Breaks along diagonal (${scores.breaks.length})</div>`;
+                for (const b of scores.breaks) {
+                    html += `<div class="gap-item">
+        <div class="gap-ids">${b.fromId} → ${b.toId}</div>
+        ${b.fromText.slice(0, 60)}… / ${b.toText.slice(0, 60)}…
+      </div>`;
+                }
+
+                html += `<div class="section-head">Suggested bridging concepts</div>`;
+                for (const b of scores.breaks) {
+                    html += `<div class="suggestion-item">
+        Between <strong style="color:var(--gap)">${b.fromId}–${b.toId}</strong>: 
+        A proposition linking "<em>${b.fromText.slice(0, 40)}…</em>" 
+        to "<em>${b.toText.slice(0, 40)}…</em>" may be missing or misplaced.
+      </div>`;
+                }
+            } else {
+                html += `<div class="section-head" style="color:var(--dep)">✓ No diagonal breaks</div>`;
+            }
+
+            panel.innerHTML = html;
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        // OPTIMISE ORDER (Minimum Bandwidth via greedy hill-climbing)
+        // ══════════════════════════════════════════════════════════════════
+        function bandwidthCost(props, relMap) {
+            const i2i = {};
+            props.forEach((p, i) => i2i[p.id] = i);
+            let cost = 0;
+            for (const key of Object.keys(relMap)) {
+                const [a, b] = key.split('-').map(Number);
+                const ia = i2i[a], ib = i2i[b];
+                if (ia !== undefined && ib !== undefined) cost += Math.abs(ia - ib);
+            }
+            return cost;
+        }
+
+        function optimiseOrder() {
+            if (!currentData) return;
+            const data = JSON.parse(JSON.stringify(currentData));
+            const relMap = buildRelMap(data);
+            let props = [...data.propositions];
+            let best = bandwidthCost(props, relMap);
+
+            // Hill-climbing: try random swaps for 500 iterations
+            for (let iter = 0; iter < 500; iter++) {
+                const i = Math.floor(Math.random() * props.length);
+                const j = Math.floor(Math.random() * props.length);
+                if (i === j) continue;
+                [props[i], props[j]] = [props[j], props[i]];
+                const cost = bandwidthCost(props, relMap);
+                if (cost < best) { best = cost; }
+                else { [props[i], props[j]] = [props[j], props[i]]; }
+            }
+
+            data.propositions = props;
+            currentData = data;
+            document.getElementById('json-input').value = JSON.stringify(data, null, 2);
+            renderAll(data, true);
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        // RENDER ALL
+        // ══════════════════════════════════════════════════════════════════
+        function renderAll(data, reordered) {
+            document.getElementById('empty-state').style.display = 'none';
+            document.getElementById('matrices-container').style.display = 'block';
+
+            const relMap = buildRelMap(data);
+            const scores = computeScores(data, relMap);
+
+            const row = document.getElementById('matrices-row');
+            row.innerHTML = '';
+
+            // Main matrix
+            const mainBlock = buildMatrixBlock(data, relMap, data.title || 'Matrix', false);
+            row.appendChild(mainBlock);
+
+            // Error/break matrix (highlight breaks only)
+            const breakBlock = buildBreakMatrix(data, relMap, scores.breaks);
+            row.appendChild(breakBlock);
+
+            // Prop list
+            const propBlock = buildPropList(data);
+            row.appendChild(propBlock);
+
+            renderScores(scores, data);
+            renderStatsBar(data, relMap, scores, reordered);
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        // BUILD MATRIX BLOCK
+        // ══════════════════════════════════════════════════════════════════
+        const REL_COLORS = {
+            assoc: 'var(--assoc)',
+            disc: 'var(--disc)',
+            dep: 'var(--dep)',
+            gap: 'var(--gap)'
+        };
+        const REL_LABELS = { assoc: 'Association', disc: 'Discrimination', dep: 'Dependency', gap: 'Deliberate gap' };
+
+        function buildMatrixBlock(data, relMap, label, isError) {
+            const props = data.propositions;
+            const n = props.length;
+            const cellSize = Math.max(16, Math.min(32, Math.floor(480 / n)));
+            document.documentElement.style.setProperty('--cell', cellSize + 'px');
+
+            const i2i = idToIdx(data);
+            const block = document.createElement('div');
+            block.className = 'matrix-block';
+
+            const titleEl = document.createElement('div');
+            titleEl.className = 'matrix-title';
+            titleEl.textContent = label;
+            block.appendChild(titleEl);
+
+            const wrap = document.createElement('div');
+            wrap.style.position = 'relative';
+
+            // Col labels
+            const colRow = document.createElement('div');
+            colRow.style.cssText = `display:flex; padding-left:${cellSize}px; margin-bottom:2px;`;
+            props.forEach(p => {
+                const l = document.createElement('div');
+                l.style.cssText = `width:${cellSize}px; height:${cellSize}px; display:flex; align-items:center; justify-content:center; font-size:${Math.max(7, cellSize * 0.33)}px; color:var(--text-muted);`;
+                l.textContent = p.id;
+                colRow.appendChild(l);
+            });
+            wrap.appendChild(colRow);
+
+            // Rows
+            for (let i = 0; i < n; i++) {
+                const row = document.createElement('div');
+                row.style.display = 'flex';
+
+                const rowLbl = document.createElement('div');
+                rowLbl.style.cssText = `width:${cellSize}px; height:${cellSize}px; display:flex; align-items:center; justify-content:center; font-size:${Math.max(7, cellSize * 0.33)}px; color:var(--text-muted); flex-shrink:0;`;
+                rowLbl.textContent = props[i].id;
+                row.appendChild(rowLbl);
+
+                for (let j = 0; j < n; j++) {
+                    const cell = document.createElement('div');
+                    cell.style.cssText = `width:${cellSize}px; height:${cellSize}px; border:1px solid transparent; transition:opacity 0.1s, transform 0.1s; cursor:default; flex-shrink:0;`;
+
+                    if (i === j) {
+                        cell.style.background = 'var(--surface3)';
+                    } else {
+                        const a = Math.min(props[i].id, props[j].id);
+                        const b = Math.max(props[i].id, props[j].id);
+                        const rel = relMap[`${a}-${b}`];
+                        if (rel) {
+                            cell.style.background = REL_COLORS[rel.type] || '#666';
+                            cell.dataset.rel = rel.type;
+                            cell.dataset.fromId = props[i].id;
+                            cell.dataset.toId = props[j].id;
+                            cell.dataset.just = rel.justification || '';
+                            cell.addEventListener('mousemove', (e) => showTooltip(e, cell, data, i2i));
+                            cell.addEventListener('mouseleave', () => { hideTooltip(); clearHL(); });
+                            cell.addEventListener('mouseenter', () => hlProps(props[i].id, props[j].id));
+                        } else {
+                            cell.style.background = 'var(--empty)';
+                        }
+                    }
+                    row.appendChild(cell);
+                }
+                wrap.appendChild(row);
+            }
+
+            // Cluster outlines
+            // The col-label row sits above the grid rows inside `wrap`, so the SVG
+            // must be offset downward by (cellSize + 6px) to align with row 0.
+            if (data.clusters?.length) {
+                const colLabelHeight = cellSize + 6; // matches colRow margin-bottom:2 + label height
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.style.cssText = `position:absolute;top:${colLabelHeight}px;left:${cellSize}px;pointer-events:none;overflow:visible;`;
+                svg.setAttribute('width', cellSize * n);
+                svg.setAttribute('height', cellSize * n);
+
+                // Neutral alternating strokes — no relation-type colours
+                const cStrokes = ['#e2e2dc', '#aaaaaa', '#dddddd', '#bbbbbb', '#cccccc', '#eeeeee'];
+
+                data.clusters.forEach((cl, ci) => {
+                    const idxs = cl.ids.map(id => i2i[id]).filter(x => x !== undefined).sort((a, b) => a - b);
+                    if (!idxs.length) return;
+                    const minI = idxs[0], maxI = idxs[idxs.length - 1];
+                    // x offset is now 0 because SVG left already accounts for row-label column
+                    const x = minI * cellSize, y = minI * cellSize;
+                    const sz = (maxI - minI + 1) * cellSize;
+                    const col = cStrokes[ci % cStrokes.length];
+
+                    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    rect.setAttribute('x', x); rect.setAttribute('y', y);
+                    rect.setAttribute('width', sz); rect.setAttribute('height', sz);
+                    rect.setAttribute('fill', 'none');
+                    rect.setAttribute('stroke', col);
+                    rect.setAttribute('stroke-width', '1');
+                    rect.setAttribute('stroke-dasharray', '3 3');
+                    rect.setAttribute('opacity', '0.4');
+                    svg.appendChild(rect);
+
+                    // Label sits inside the top-left corner of the cluster box
+                    const labelFontSize = Math.max(7, Math.min(9, cellSize * 0.35));
+                    const labelPad = 3;
+                    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    txt.setAttribute('x', x + labelPad);
+                    txt.setAttribute('y', y + labelFontSize + labelPad);
+                    txt.setAttribute('fill', col);
+                    txt.setAttribute('font-size', String(labelFontSize));
+                    txt.setAttribute('font-family', 'DM Mono,monospace');
+                    txt.setAttribute('opacity', '0.65');
+                    txt.textContent = cl.label;
+                    svg.appendChild(txt);
+                });
+
+                wrap.appendChild(svg);
+            }
+
+            block.appendChild(wrap);
+            return block;
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        // BREAK MATRIX — shows only diagonal breaks highlighted
+        // ══════════════════════════════════════════════════════════════════
+        function buildBreakMatrix(data, relMap, breaks) {
+            const props = data.propositions;
+            const n = props.length;
+            const cellSize = Math.max(16, Math.min(32, Math.floor(480 / n)));
+            const i2i = idToIdx(data);
+
+            const breakSet = new Set(breaks.map(b => `${Math.min(b.fromId, b.toId)}-${Math.max(b.fromId, b.toId)}`));
+
+            const block = document.createElement('div');
+            block.className = 'matrix-block';
+
+            const titleEl = document.createElement('div');
+            titleEl.className = 'matrix-title';
+            titleEl.textContent = 'Break map';
+            block.appendChild(titleEl);
+
+            const subtitle = document.createElement('div');
+            subtitle.className = 'matrix-subtitle';
+            subtitle.textContent = `${breaks.length} break${breaks.length !== 1 ? 's' : ''} on diagonal`;
+            block.appendChild(subtitle);
+
+            const wrap = document.createElement('div');
+            wrap.style.position = 'relative';
+
+            const colRow = document.createElement('div');
+            colRow.style.cssText = `display:flex; padding-left:${cellSize}px; margin-bottom:2px;`;
+            props.forEach(p => {
+                const l = document.createElement('div');
+                l.style.cssText = `width:${cellSize}px; height:${cellSize}px; display:flex; align-items:center; justify-content:center; font-size:${Math.max(7, cellSize * 0.33)}px; color:var(--text-muted);`;
+                l.textContent = p.id;
+                colRow.appendChild(l);
+            });
+            wrap.appendChild(colRow);
+
+            for (let i = 0; i < n; i++) {
+                const row = document.createElement('div');
+                row.style.display = 'flex';
+
+                const rowLbl = document.createElement('div');
+                rowLbl.style.cssText = `width:${cellSize}px; height:${cellSize}px; display:flex; align-items:center; justify-content:center; font-size:${Math.max(7, cellSize * 0.33)}px; color:var(--text-muted); flex-shrink:0;`;
+                rowLbl.textContent = props[i].id;
+                row.appendChild(rowLbl);
+
+                for (let j = 0; j < n; j++) {
+                    const cell = document.createElement('div');
+                    cell.style.cssText = `width:${cellSize}px; height:${cellSize}px; border:1px solid transparent; flex-shrink:0;`;
+
+                    if (i === j) {
+                        cell.style.background = 'var(--surface3)';
+                    } else {
+                        const a = Math.min(props[i].id, props[j].id);
+                        const b = Math.max(props[i].id, props[j].id);
+                        const onDiag = Math.abs(i - j) === 1;
+                        const isBreak = onDiag && breakSet.has(`${a}-${b}`);
+                        const rel = relMap[`${a}-${b}`];
+
+                        if (isBreak) {
+                            cell.style.background = 'var(--break)';
+                            cell.style.opacity = '0.7';
+                        } else if (rel) {
+                            cell.style.background = REL_COLORS[rel.type];
+                            cell.style.opacity = '0.25';
+                        } else {
+                            cell.style.background = 'var(--empty)';
+                        }
+                    }
+                    row.appendChild(cell);
+                }
+                wrap.appendChild(row);
+            }
+
+            block.appendChild(wrap);
+            return block;
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        // PROP LIST
+        // ══════════════════════════════════════════════════════════════════
+        function buildPropList(data) {
+            const block = document.createElement('div');
+            block.className = 'prop-list';
+
+            const title = document.createElement('div');
+            title.className = 'prop-list-title';
+            title.textContent = 'Propositions';
+            block.appendChild(title);
+
+            data.propositions.forEach(p => {
+                const item = document.createElement('div');
+                item.id = `prop-${p.id}`;
+                item.className = 'prop-item';
+
+                const num = document.createElement('div');
+                num.className = 'prop-num';
+                num.textContent = p.id;
+
+                const textWrap = document.createElement('div');
+
+                const text = document.createElement('div');
+                text.className = 'prop-text';
+                text.textContent = p.text;
+                textWrap.appendChild(text);
+
+                item.appendChild(num);
+                item.appendChild(textWrap);
+                block.appendChild(item);
+            });
+
+            return block;
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        // STATS BAR
+        // ══════════════════════════════════════════════════════════════════
+        function renderStatsBar(data, relMap, scores, reordered) {
+            const bar = document.getElementById('stats-bar');
+            bar.style.display = 'flex';
+            const counts = {};
+            for (const r of data.relations) counts[r.type] = (counts[r.type] || 0) + 1;
+            const n = data.propositions.length;
+
+            bar.innerHTML = `
+    <div class="stat"><span>n:</span><span class="stat-val">${n}</span></div>
+    <div class="stat"><span>relations:</span><span class="stat-val">${scores.relCount}</span></div>
+    <div class="stat"><span>density:</span><span class="stat-val">${Math.round(scores.density * 100)}%</span></div>
+    <div class="stat"><span style="color:var(--assoc)">▪</span><span class="stat-val">${counts.assoc || 0}</span></div>
+    <div class="stat"><span style="color:var(--disc)">▪</span><span class="stat-val">${counts.disc || 0}</span></div>
+    <div class="stat"><span style="color:var(--dep)">▪</span><span class="stat-val">${counts.dep || 0}</span></div>
+    <div class="stat"><span style="color:var(--gap)">▪</span><span class="stat-val">${counts.gap || 0}</span></div>
+    <div class="stat"><span>breaks:</span><span class="stat-val" style="color:${scores.breaks.length ? 'var(--break)' : 'var(--dep)'}">${scores.breaks.length}</span></div>
+    <div class="stat"><span>genre-fit:</span><span class="stat-val">${Math.round(scores.genreFit * 100)}%</span></div>
+    ${reordered ? '<div class="stat" style="color:var(--dep)">↕ reordered</div>' : ''}
+  `;
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        // TOOLTIP & HIGHLIGHTS
+        // ══════════════════════════════════════════════════════════════════
+        function showTooltip(e, cell, data, i2i) {
+            const tt = document.getElementById('tooltip');
+            if (!cell.dataset.rel) { tt.style.display = 'none'; return; }
+            const rel = cell.dataset.rel;
+            const fromId = parseInt(cell.dataset.fromId);
+            const toId = parseInt(cell.dataset.toId);
+            const fp = data.propositions[i2i[fromId]];
+            const tp = data.propositions[i2i[toId]];
+            const just = cell.dataset.just;
+
+            tt.className = `tooltip ${rel}`;
+            tt.innerHTML = `<strong>${REL_LABELS[rel]}</strong>${fp.id}. ${fp.text}<br><br>${tp.id}. ${tp.text}${just ? `<div class="just">"${just}"</div>` : ''}`;
+            tt.style.display = 'block';
+        }
+
+        function hideTooltip() { document.getElementById('tooltip').style.display = 'none'; }
+
+        function hlProps(id1, id2) {
+            [id1, id2].forEach(id => {
+                const el = document.getElementById(`prop-${id}`);
+                if (el) el.classList.add('hl');
+            });
+        }
+
+        function clearHL() {
+            document.querySelectorAll('.prop-item.hl').forEach(el => el.classList.remove('hl'));
+        }
+
+        document.addEventListener('mousemove', e => {
+            const tt = document.getElementById('tooltip');
+            if (tt.style.display === 'block') {
+                tt.style.left = (e.clientX + 14) + 'px';
+                tt.style.top = (e.clientY - 10) + 'px';
+            }
+        });
+
+        // Init schema/prompt text
+        renderSchema(); renderPrompt();
+    </script>
+</body>
+
+</html>
