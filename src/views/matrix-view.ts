@@ -5,6 +5,7 @@ export class MatrixView extends HTMLElement {
     }
 
     connectedCallback() {
+        if (!this.shadowRoot) return;
         this.shadowRoot.innerHTML = `
             <style>
                 :host { display: flex; height: 100%; background: #1b1b1b; color: #fff; }
@@ -35,9 +36,12 @@ export class MatrixView extends HTMLElement {
     }
 
     setupListeners() {
-        this.shadowRoot.getElementById('run-loop').addEventListener('click', () => {
-            this.dispatchEvent(new CustomEvent('start-optimization', { bubbles: true, composed: true }));
-        });
+        const runBtn = this.shadowRoot?.getElementById('run-loop');
+        if (runBtn) {
+            runBtn.addEventListener('click', () => {
+                this.dispatchEvent(new CustomEvent('start-optimization', { bubbles: true, composed: true }));
+            });
+        }
     }
 }
 customElements.define('matrix-view', MatrixView);
