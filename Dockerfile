@@ -10,6 +10,8 @@ RUN npx playwright install --with-deps
 
 COPY . .
 
+ENV PATH /app/node_modules/.bin:$PATH
+
 EXPOSE 3000
 
 CMD ["npm", "run", "dev"]
