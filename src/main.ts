@@ -1,7 +1,7 @@
-import { AppRouter } from './router.js';
-import { MatrixStore } from './state.js';
-import './views/editor-view.js';
-import './views/matrix-view.js';
+import { AppRouter } from './router';
+import { MatrixStore } from './state';
+import './views/editor-view';
+import './views/matrix-view';
 
 const store = new MatrixStore();
 const router = new AppRouter();
