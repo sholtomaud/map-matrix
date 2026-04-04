@@ -1,0 +1,12 @@
+
+> editor-plus-plus@1.0.0 dev
+> vite
+
+
+  VITE v5.4.21  ready in 275 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+7:30:25 AM [vite] page reload playwright-report/index.html
+7:32:23 AM [vite] page reload playwright-report/index.html
+7:32:48 AM [vite] page reload playwright-report/index.html

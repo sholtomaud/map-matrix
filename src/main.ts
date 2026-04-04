@@ -13,10 +13,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // 2. Handle Navigation via Fluent Tabs
     const tabs = document.getElementById('nav-tabs');
-    tabs.addEventListener('change', (e) => {
-        const path = e.detail.id === 'tab-matrix' ? '/matrix' : '/';
-        router.navigate(path);
-    });
+    if (tabs) {
+        tabs.addEventListener('change', (e: any) => {
+            const path = e.detail.id === 'tab-matrix' ? '/matrix' : '/';
+            router.navigate(path);
+        });
+    }
 
     // 3. Initial Render
     router.render(window.location.pathname);
