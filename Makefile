@@ -1,48 +1,40 @@
 IMAGE_APP := editor-plus-plus
 CONTAINER_NAME := editor-plus-plus-dev
-CONTAINER_BIN := $(shell command -v container 2> /dev/null || echo docker)
+# Use the apple container CLI as the primary binary
+CONTAINER_BIN := container
 
 .PHONY: all build dev shell stop clean logs test
 
 all: build
 
 build:
-	@echo "🔨 Building App image '$(IMAGE_APP)'..."
-	$(CONTAINER_BIN) build -t "$(IMAGE_APP)" -f Dockerfile .
-	@echo "✅ App build complete."
+	@echo '🔨 Building with Apple Container CLI...'
+	$(CONTAINER_BIN) build -t $(IMAGE_APP) .
 
 dev:
-	@if [ -z "$$($(CONTAINER_BIN) images -q $(IMAGE_APP))" ]; then $(MAKE) build; fi
-	@echo "🚀 Starting development server with Hot Reload..."
+	@echo '🚀 Starting editor-plus-plus on port 3000...'
 	$(CONTAINER_BIN) run -it --rm \
-		--publish 3000:3000 \
+		--name $(CONTAINER_NAME) \
+		-p 3000:3000 \
 		-v "$(PWD):/app" \
 		-v /app/node_modules \
-		--name "$(CONTAINER_NAME)" \
-		"$(IMAGE_APP)"
-
-shell:
-	@echo "🐚 Entering shell..."
-	$(CONTAINER_BIN) run -it --rm \
-		-v "$(PWD):/app" \
-		-v /app/node_modules \
-		"$(IMAGE_APP)" bash
+		$(IMAGE_APP)
 
 test:
-	@if [ -z "$$($(CONTAINER_BIN) images -q $(IMAGE_APP))" ]; then $(MAKE) build; fi
-	@echo "🧪 Running tests in container..."
+	@echo '🧪 Running Playwright test suite...'
 	$(CONTAINER_BIN) run -it --rm \
 		-v "$(PWD):/app" \
 		-v /app/node_modules \
-		"$(IMAGE_APP)" npm run test
+		$(IMAGE_APP) npm run test
+
+shell:
+	$(CONTAINER_BIN) run -it --rm \
+		-v "$(PWD):/app" \
+		-v /app/node_modules \
+		$(IMAGE_APP) bash
 
 stop:
-	@echo "🛑 Stopping any running containers..."
-	-$(CONTAINER_BIN) stop "$(CONTAINER_NAME)" 2>/dev/null || true
+	-$(CONTAINER_BIN) stop $(CONTAINER_NAME)
 
 clean: stop
-	@echo "🧹 Removing images..."
-	-$(CONTAINER_BIN) rmi "$(IMAGE_APP)" 2>/dev/null || true
-
-logs:
-	$(CONTAINER_BIN) logs --follow "$(CONTAINER_NAME)"
+	-$(CONTAINER_BIN) image rm $(IMAGE_APP)
