@@ -4,33 +4,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Matrix Studio | Fluent Edition</title>
-    <!-- Fluent UI Web Components -->
-    <script type="module" src="https://unpkg.com/@fluentui/web-components"></script>
+    <title>Architect of Learning | Integrated Matrix Studio</title>
     <style>
         :root {
-            --word-blue: #2b579a;
+            --office-blue: #0078d4;
             --office-bg: #f3f2f1;
+            --segoe-ui: "Segoe UI", system-ui, sans-serif;
         }
 
         body {
             margin: 0;
             background: var(--office-bg);
-            font-family: "Segoe UI", sans-serif;
+            font-family: var(--segoe-ui);
             height: 100vh;
             display: flex;
             flex-direction: column;
+            overflow: hidden;
         }
 
         header {
-            background: var(--word-blue);
+            background: #2b579a; /* Word Blue */
             color: white;
-            padding: 0 20px;
+            padding: 0 16px;
             height: 48px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-shrink: 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
         }
 
         main {
@@ -39,30 +51,32 @@
             position: relative;
         }
 
-        fluent-tabs {
-            --timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        .header-actions {
+            display: flex;
+            gap: 8px;
         }
     </style>
 </head>
 
 <body>
     <header>
-        <div style="display:flex; align-items:center; gap:10px;">
-            <strong>Matrix Studio</strong>
+        <div class="logo">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="24" height="24" rx="4" fill="white"/>
+                <path d="M6 8H18M6 12H18M6 16H14" stroke="#2b579a" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            ARCHITECT OF LEARNING
         </div>
-        <fluent-tabs id="nav-tabs" activeid="tab-editor">
-            <fluent-tab id="tab-editor">Document</fluent-tab>
-            <fluent-tab id="tab-matrix">Matrix</fluent-tab>
-        </fluent-tabs>
-        <fluent-button appearance="accent">Sync to Word</fluent-button>
+        <div class="header-actions">
+            <fluent-button appearance="accent" style="--accent-fill-rest: #fff; --accent-foreground-rest: #2b579a;">Auto-Extraction: ON</fluent-button>
+        </div>
     </header>
 
     <main id="router-outlet">
-        <!-- Views will be injected here -->
+        <!-- The MatrixView (LHS Document, RHS Dashboard) will be injected here -->
     </main>
 
-    <!-- Note the path: src/main.ts -->
-    <script type="module" src="src/main.ts"></script>
+    <script type="module" src="/src/main.ts"></script>
 </body>
 
 </html>

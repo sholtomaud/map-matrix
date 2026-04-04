@@ -1,14 +1,8 @@
 export class AppRouter {
     private outlet: HTMLElement | null;
-    private routes: Record<string, string>;
 
     constructor() {
         this.outlet = document.getElementById('router-outlet');
-        this.routes = {
-            '/': 'editor-view',
-            '/matrix': 'matrix-view'
-        };
-
         window.addEventListener('popstate', () => this.render(window.location.pathname));
     }
 
@@ -18,9 +12,9 @@ export class AppRouter {
         this.render(path);
     }
 
-    render(path: string) {
+    render(_path: string) {
         if (!this.outlet) return;
-        const view = this.routes[path] || 'editor-view';
-        this.outlet.innerHTML = `<${view}></${view}>`;
+        // Simplified: only one view in the studio
+        this.outlet.innerHTML = `<matrix-view></matrix-view>`;
     }
 }

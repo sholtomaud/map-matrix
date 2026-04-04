@@ -1,7 +1,32 @@
+import { 
+    provideFluentDesignSystem, 
+    fluentButton, 
+    fluentCard, 
+    fluentTabs, 
+    fluentTab, 
+    fluentDivider, 
+    fluentTextArea, 
+    fluentDataGrid,
+    fluentDataGridCell,
+    fluentDataGridRow 
+} from '@fluentui/web-components';
+
 import { AppRouter } from './router';
 import { MatrixStore } from './state';
-import './views/editor-view';
 import './views/matrix-view';
+
+// Register Fluent Components
+provideFluentDesignSystem().register(
+    fluentButton(),
+    fluentCard(),
+    fluentTabs(),
+    fluentTab(),
+    fluentDivider(),
+    fluentTextArea(),
+    fluentDataGrid(),
+    fluentDataGridCell(),
+    fluentDataGridRow()
+);
 
 const store = new MatrixStore();
 const router = new AppRouter();
@@ -11,15 +36,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await store.init();
     console.log("Database Initialized");
 
-    // 2. Handle Navigation via Fluent Tabs
-    const tabs = document.getElementById('nav-tabs');
-    if (tabs) {
-        tabs.addEventListener('change', (e: any) => {
-            const path = e.detail.id === 'tab-matrix' ? '/matrix' : '/';
-            router.navigate(path);
-        });
-    }
-
-    // 3. Initial Render
-    router.render(window.location.pathname);
+    // 2. Initial Render
+    // Point everything to the integrated matrix view
+    router.render('/matrix');
 });
